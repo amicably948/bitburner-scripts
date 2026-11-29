@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@ns": ["types/NetscriptDefinitions.d.ts"],
+      "/*": ["./*"]
+    }
+  },
+  "include": ["*.ts", "lib/**/*.ts", "modules/**/*.ts", "workers/**/*.ts", "tasks/**/*.ts", "types/**/*.d.ts"]
+}
