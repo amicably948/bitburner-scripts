@@ -12,6 +12,7 @@ achievements as possible.
 - [x] `modules/cloud.ts`: buy, then upgrade, cloud servers (`ns.cloud.*`)
 - [x] `modules/hacknet.js`: payback-based node upgrades
 - [x] `modules/contracts.js` + `lib/contracts/solvers.js`: all 30 v3.0.1 types, verified on 500 game-generated cases each
+- [x] `modules/advisor.js` + `todo.js` + `lib/advice.js`: tells you what to do by hand and when (TOR, programs, home RAM, backdoors with paste-able commands, joining factions, faction check-in); to-do window, terminal prompt + toast, reminders, ETA from income, notices completion, reserves cash for the next purchase; unit-tested
 - [x] Tooling: type-check against the v3.0.1 definitions, Remote API bridge, offline RAM calculator, contract harness, simulator
 - [ ] **Live test in the game** (needs the Remote API bridge running on the player's PC):
   - [ ] `node tools/remote.mjs defs`: confirm the game's definitions match the ones from the `v3.0.1` tag
@@ -75,8 +76,14 @@ a partly finished save resumes in the right place.
 - [ ] Track progress in `/data/achievements.json`; schedule the cheap specific actions (e.g. buying everything, specific purchases)
 - [ ] Optional challenge runs (BitNode options) as detours after the main path
 
+## Advisor follow-ups
+
+- [ ] As Singularity modules land (`programs.js`, `backdoor.js`, `factions.js`, `augs.js`), mark the matching advisor rules as automated, so with SF4 the advisor goes quiet for what the scripts now do themselves and keeps only what still needs you
+- [ ] Rules for later manual steps: Formulas.exe ($5b), joining city factions, Daedalus requirements, unlocking the gym/university when stats gate progress, corporation/gang start-up
+- [ ] Faction check-in: before SF4 the reputation and augmentations are invisible to scripts. Revisit if the API exposes them
+
 ## Known limitations
 
-- The orchestrator can't detect whether a backdoor is already installed without `getServer` (2 GB), so backdoor advice says "if you haven't". It is shown once per server.
+- Faction invitations can't be read before SF4. The advisor detects the backdoor and that you've joined (`getPlayer().factions`), and relies on the game's invitation popup in between.
 - `hack.js` doesn't use home's extra cores; the batcher should.
 - Contracts wait for a 16.6 GB host, because `getContract` costs 15 GB.

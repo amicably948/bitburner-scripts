@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "manifest": "node tools/build-manifest.mjs",
-    "test": "node tools/test/solvers.test.js",
+    "test": "node tools/test/solvers.test.js && node tools/test/advice.test.js",
     "check": "npm run typecheck && node tools/build-manifest.mjs --check && node tools/check-bootstrap.mjs && npm test",
     "offline:setup": "cd tools/offline && npm install && node build.mjs ${BITBURNER_SRC:-../../../bitburner-src}",
     "ram": "node tools/offline/ram.mjs --check",

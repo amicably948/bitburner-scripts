@@ -2,10 +2,13 @@
 git-pull.js
 start.js
 status.js
+todo.js
+lib/advice.js
 lib/bus.js
 lib/config.js
 lib/contracts/solvers.js
 lib/registry.js
+modules/advisor.js
 modules/cloud.js
 modules/contracts.js
 modules/hack.js

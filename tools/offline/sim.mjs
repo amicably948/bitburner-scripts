@@ -61,7 +61,9 @@ addContract("sigma-cosmetics", "contract-1.cct", "Total Ways to Sum");
 addContract("neo-net", "contract-2.cct", "Square Root");
 addContract("foodnstuff", "contract-3.cct", "Compression III: LZ Compression");
 
-const player = { money: 0, exp: 0, tor: false };
+const player = { money: 0, exp: 0, tor: false, factions: [] };
+/** Money taken by hack() recently, for getTotalScriptIncome. */
+const stolenLog = [];
 const level = () => 1 + Math.floor(Math.sqrt(player.exp) * 2);
 const hn = [];
 const hnProd = (n) => n.level * 1.5 * Math.pow(1.035, n.ram - 1) * ((n.cores + 5) / 6);
@@ -71,7 +73,8 @@ let nextPid = 1;
 let loading = 0;
 const errors = [];
 const tprints = [];
-const stats = { execFailNoFile: 0, contractsSolved: 0, contractsFailed: 0, maxHomeUsed: 0 };
+const tprintTimes = [];
+const stats = { tails: 0, sawReserve: false, execFailNoFile: 0, contractsSolved: 0, contractsFailed: 0, maxHomeUsed: 0 };
 
 const usedRam = (host) => [...procs.values()].filter((p) => p.host === host).reduce((n, p) => n + p.ram * p.threads, 0);
 const norm = (f) => String(f).replace(/^\//, "");
@@ -121,6 +124,7 @@ function makeNs(proc) {
       const stolen = Math.min(t.money, t.money * 0.005 * th);
       t.money -= stolen;
       player.money += stolen;
+      stolenLog.push({ t: now, amount: stolen });
       t.sec += 0.002 * th;
       return stolen;
     }
@@ -180,6 +184,7 @@ function makeNs(proc) {
     print: (...a) => VERBOSE && console.log(`  [${proc.script}@${proc.host}]`, ...a),
     tprint: (...a) => {
       tprints.push(a.join(" "));
+      tprintTimes.push(now);
       if (VERBOSE) console.log(`  TPRINT ${a.join(" ")}`);
     },
     toast: () => {},
@@ -242,6 +247,15 @@ function makeNs(proc) {
     hack: hgw("hack"),
     grow: hgw("grow"),
     weaken: hgw("weaken"),
+    getPlayer: () => ({ money: player.money, factions: [...player.factions] }),
+    getServer: (h) => ({ backdoorInstalled: !!sv(h).backdoor }),
+    getTotalScriptIncome: () => {
+      // $/s over the last five virtual minutes of hack() income.
+      while (stolenLog.length && stolenLog[0].t < now - 300_000) stolenLog.shift();
+      return [stolenLog.reduce((n, x) => n + x.amount, 0) / 300, 0];
+    },
+    clearLog: () => {},
+    ui: { openTail: () => void stats.tails++, setTailTitle: () => {} },
     getResetInfo: () => ({ currentNode: 1, ownedSF: new Map(), lastAugReset: now - 1000, lastNodeReset: now - 1000 }),
     getHacknetMultipliers: () => ({ production: 1 }),
     format: {
@@ -358,11 +372,15 @@ function startProc(script, host, threads, args) {
 // ------------------------------------------------------------------ run
 const t0 = now;
 const end = t0 + HOURS * 3600_000;
-const shownAction = (word) => tprints.some((t) => t.startsWith("ACTION NEEDED") && t.includes(word));
+// The simulated player does what the advisor tells them, once it has been shown (and ignores FTPCrack on
+// purpose, to check that the reminders keep coming and that nothing is announced twice).
+const prompted = (word) => tprints.some((t) => /^(NOW|REMINDER) /m.test(t) && t.includes(word));
 const events = [
-  // The player follows the ACTION NEEDED advice by hand, once it has been shown.
-  { when: () => shownAction("TOR router") && !player.tor, do: () => ((player.tor = true), (player.money -= 200e3)), label: "bought TOR (as advised)" },
-  { when: () => shownAction("buy BruteSSH.exe") && !S.home.files.has("BruteSSH.exe"), do: () => (S.home.files.set("BruteSSH.exe", ""), (player.money -= 500e3)), label: "bought BruteSSH.exe (as advised)" },
+  { when: () => prompted("Buy the TOR router") && !player.tor, do: () => ((player.tor = true), (player.money -= 200e3)), label: "bought TOR (as advised)" },
+  { when: () => prompted("Buy BruteSSH.exe") && !S.home.files.has("BruteSSH.exe"), do: () => (S.home.files.set("BruteSSH.exe", ""), (player.money -= 500e3)), label: "bought BruteSSH.exe (as advised)" },
+  { when: () => prompted("Upgrade home RAM to 16 GB") && S.home.maxRam === 8, do: () => ((player.money -= 1.01e6), (S.home.maxRam = 16)), label: "upgraded home RAM to 16 GB (as advised)" },
+  { when: () => prompted("connect joesguns; connect CSEC; backdoor") && !S.CSEC.backdoor, do: () => (S.CSEC.backdoor = true), label: "installed the CSEC backdoor (as advised)" },
+  { when: () => prompted("Join CyberSec") && !player.factions.includes("CyberSec"), do: () => player.factions.push("CyberSec"), label: "joined CyberSec (as advised)" },
 ];
 const log = [];
 async function runUntil(endAt) {
@@ -373,6 +391,10 @@ async function runUntil(endAt) {
     player.money += hn.reduce((n, x) => n + hnProd(x), 0) * dt;
     lastNow = now;
     stats.maxHomeUsed = Math.max(stats.maxHomeUsed, usedRam("home"));
+    try {
+      const plan = JSON.parse(ports.get(7001)?.[0] ?? "null");
+      if (plan && plan.moneyReserve > 0) stats.sawReserve = true;
+    } catch {}
     for (const e of events) if (!e.done && e.when()) ((e.done = true), e.do(), log.push(`${((now - t0) / 60000).toFixed(1)} min: player ${e.label}`));
     // Scripts being imported haven't queued a timer yet: give the event loop time to load them.
     for (let i = 0; i < 2000 && (loading > 0 || !timers.length); i++) await new Promise((r) => setTimeout(r, i < 20 ? 0 : 5));
@@ -418,9 +440,11 @@ console.log(`Contracts: ${stats.contractsSolved} solved, ${stats.contractsFailed
 console.log(`Peak home RAM used: ${stats.maxHomeUsed.toFixed(2)} / ${S.home.maxRam} GB`);
 console.log("Module status:");
 for (const s of Object.values(status)) console.log(`  ${s.name.padEnd(10)} ${s.state.padEnd(8)} ${s.msg}`);
-const actions = tprints.filter((t) => t.startsWith("ACTION NEEDED"));
-console.log(`ACTION NEEDED messages shown: ${actions.length}`);
-for (const a of actions) console.log("  " + a.slice(0, 160));
+const announcements = tprints.filter((t) => /^(NOW|REMINDER) /m.test(t));
+console.log(`Advisor prompts: ${announcements.length}`);
+for (const a of announcements.slice(0, 12)) console.log("  " + a.trim().split("\n")[0]);
+const count = (re) => tprints.filter((t) => re.test(t)).length;
+const firstPromptAfterReload = tprints.filter((t, i) => tprintTimes[i] > reloadAt && /^NOW /m.test(t));
 
 const checks = [
   ["no script errors", errors.length === 0],
@@ -430,7 +454,17 @@ const checks = [
   ["bought cloud servers", owned.length > 0],
   ["bought hacknet nodes", hn.length > 0],
   ["solved all contracts", contracts.size === 0 && stats.contractsFailed === 0],
-  ["told the player to buy TOR", actions.some((a) => a.includes("TOR"))],
+  ["advisor: told the player to buy TOR", count(/^NOW +Buy the TOR router/m) === 1],
+  ["advisor: the TOR prompt came with steps", tprints.some((t) => /Purchase TOR router/.test(t))],
+  ["advisor: backdoor prompt has a paste-able command", count(/home; connect joesguns; connect CSEC; backdoor/) >= 1],
+  ["advisor: join prompt came after the backdoor", count(/^NOW +Join CyberSec/m) === 1],
+  ["advisor: the faction check-in came once in the faction", count(/^NOW +Faction check-in/m) >= 1],
+  ["advisor: an ignored step is announced once, then only reminded", count(/^NOW +Buy FTPCrack/m) === 1 && count(/^REMINDER +Buy FTPCrack/m) >= 2],
+  ["advisor: told when something was done", count(/^Done: Buy the TOR router/m) === 1],
+  ["advisor: nothing re-announced as new after the reload", firstPromptAfterReload.length === 0],
+  ["advisor: kept cash for the next purchase while saving", stats.sawReserve],
+  ["advisor: opened its to-do window", stats.tails >= 1],
+  ["advisor: shows in module status", status.advisor?.state === "running"],
   ["home RAM never exceeded", stats.maxHomeUsed <= S.home.maxRam + 1e-9],
   ["after reload: hack daemon restarted exactly once", hackAfterReload === 1],
   ["after reload: orchestrator running once", startAfterReload === 1],

@@ -40,6 +40,7 @@ one on home or on any rooted server with free RAM, copying the module and `lib/`
 
 | Module | What it does | RAM | Runs |
 |---|---|---|---|
+| `modules/advisor.js` | Tells you what to do by hand, and when (see below); keeps a to-do window | 4.65 GB | always |
 | `modules/root.js` | Scans the network, opens ports, nukes everything possible, finds contracts | 3.10 GB | every 30 s |
 | `modules/hack.js` | Picks the best target; runs weaken/grow/hack waves across all rooted RAM | 5.60 GB | always |
 | `modules/cloud.ts` | Buys cloud servers, then doubles the smallest one's RAM | 5.75 GB | every 20 s |
@@ -52,16 +53,44 @@ once you have a 32 GB cloud server or more home RAM.
 
 ### Things you do by hand (until Source-File 4)
 
-Without Singularity, scripts can't buy TOR, buy programs, install backdoors, join factions or
-install augmentations. When one of these is worth doing, the orchestrator prints it once:
+Without Singularity, scripts can't buy TOR or programs, install backdoors, join factions, or buy and
+install augmentations. The **advisor** (`modules/advisor.js`) works out which of these you need to do,
+whether you can do it yet, and exactly what to type or click.
+
+- **A to-do window** (a tail window titled "To do (by hand)") stays open. It lists what's ready **now**,
+  what's **soon** (with how much cash is missing and how long that takes at your current income), and
+  what's **later** (and what it waits for: a program, root access, a hacking level).
+- **A prompt in the terminal, and a toast, the moment a step is ready**, with the steps:
+
+  ```
+  NOW    Buy the TOR router ($200k)
+    Why: Unlocks the dark web, where you buy the programs that open ports on more servers.
+    1. Sidebar: City. You start in Sector-12; click 'Alpha Enterprises' (any city's tech store works).
+    2. Click 'Purchase TOR router'.
+    Not doing this? run todo.js done tor   (or: snooze tor 60)
+  ```
+- **Reminders** every 15 minutes while a step is ready and you haven't done it.
+- **It notices when you've done it** (bought a program, installed a backdoor, joined a faction) and
+  prints `Done: ...`. Nothing to tick off.
+- **It keeps cash for your next purchase.** While you're saving for it and could afford it within about
+  30 minutes, cloud servers and hacknet leave that amount alone (for at most 20 minutes after it becomes
+  affordable, so ignoring a prompt never stalls growth).
+
+What it covers: the TOR router, port-opening programs (cheapest next), home RAM upgrades, faction
+backdoors (with the exact terminal line to paste), joining the factions that invite you, and a
+**faction check-in** every 30 minutes (work for reputation, buy augmentations, install). That last one
+can't be detected by scripts before Source-File 4, so you tell it when you've handled it.
+
+`run todo.js` shows the list on demand. Other commands:
 
 ```
-ACTION NEEDED (root): Buy the TOR router ($200k) at a tech store (City → Alpha Enterprises in Sector-12), ...
-ACTION NEEDED (root): Type `buy BruteSSH.exe` in the terminal ($500k).
-ACTION NEEDED (root): Backdoor CSEC (CyberSec) if you haven't: paste  home; connect joesguns; connect CSEC; backdoor
+run todo.js done <id>            dismiss a step (the check-in comes back after 30 min)
+run todo.js snooze <id> [min]    hide a step for a while (default 60)
+run todo.js undo <id>            bring one back
 ```
 
-`run status.js` shows every module's state and the current list of actions.
+`run status.js` shows every module's state and how many steps are waiting for you. After you install
+augmentations the game resets and scripts stop, so run `start.js` again (the check-in step tells you this before you install).
 
 ### Settings
 
@@ -69,7 +98,7 @@ Create `/data/config.json` on home with only the keys you want to change. Defaul
 [lib/config.js](lib/config.js). For example:
 
 ```json
-{ "modules": { "hacknet": false }, "cloud": { "spendFraction": 0.25 }, "homeReserveGb": 16 }
+{ "modules": { "hacknet": false }, "cloud": { "spendFraction": 0.25 }, "advisor": { "tail": false, "remindMinutes": 30 } }
 ```
 
 The orchestrator rereads the file every pass. Disabling a module stops it: it is asked to stop first,

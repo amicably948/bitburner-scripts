@@ -42,17 +42,21 @@ export async function main(ns) {
   ]);
   ns.disableLog("ALL");
 
-  // Restore shared state lost on reload / aug install.
-  if (!peekJson(ns, PORT.SERVERS)) {
-    const saved = readJson(ns, FILES.servers);
-    if (saved) publish(ns, PORT.SERVERS, saved);
+  // Restore shared state lost on reload / aug install, and keep saving it. Ports are wiped by both.
+  const persisted = [
+    { port: PORT.SERVERS, file: FILES.servers, last: "" },
+    { port: PORT.TODO_STATE, file: FILES.todoState, last: "" },
+  ];
+  for (const p of persisted) {
+    if (peekJson(ns, p.port)) continue;
+    const saved = readJson(ns, p.file);
+    if (saved) publish(ns, p.port, saved);
   }
   const reset = await probeReset(ns);
   /** @type {Record<string, RunRecord>} */
   const running = readJson(ns, FILES.running) ?? {};
   /** @type {Record<string, number>} */
   const lastStart = {};
-  let lastServersT = 0;
   /** @type {Record<string, StatusMsg>} */
   const status = readJson(ns, FILES.status) ?? {};
   /** @type {Set<string>} */
@@ -102,10 +106,17 @@ export async function main(ns) {
     publish(ns, PORT.FACTS, facts);
     /** @type {ServerTable | null} */
     const servers = peekJson(ns, PORT.SERVERS);
-    if (servers && servers.t !== lastServersT) {
-      writeJson(ns, FILES.servers, servers); // persist across reloads
-      lastServersT = servers.t;
+    for (const p of persisted) {
+      const v = JSON.stringify(peekJson(ns, p.port));
+      if (v !== "null" && v !== p.last) {
+        ns.write(p.file, v, "w");
+        p.last = v;
+      }
     }
+    // Money the advisor wants left alone for your next manual purchase (ignored if it has gone quiet).
+    /** @type {{ t: number, reserve: { amount: number } | null } | null} */
+    const todo = peekJson(ns, PORT.TODO);
+    plan.moneyReserve = todo && todo.reserve && Date.now() - todo.t < 60_000 ? todo.reserve.amount : 0;
 
     // 3. Start / stop modules.
     plan.reserved = {};
