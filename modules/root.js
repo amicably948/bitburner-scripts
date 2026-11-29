@@ -3,16 +3,21 @@
  * it can, and publishes a server table (PORT.SERVERS) the other modules use instead of scanning.
  *
  * Also tells you, before SF4, what to buy or backdoor by hand.
- * Standalone: `run modules/root.ts` does one pass. Requirements: none. RAM ≈ 2.9 GB.
+ * Standalone: `run modules/root.js` does one pass. Requirements: none. RAM ≈ 2.9 GB.
  */
-import type { NS } from "@ns";
-import { PORT, peekJson, publish, report, type ActionNeeded, type Facts, type ServerInfo, type ServerTable } from "/lib/bus.ts";
-import { getConfig } from "/lib/config.ts";
-import { hasSingularity } from "/lib/registry.ts";
+import { PORT, peekJson, publish, report } from "/lib/bus.js";
+import { getConfig } from "/lib/config.js";
+import { hasSingularity } from "/lib/registry.js";
+
+/** @typedef {import("/lib/bus.js").ActionNeeded} ActionNeeded */
+/** @typedef {import("/lib/bus.js").Facts} Facts */
+/** @typedef {import("/lib/bus.js").ServerInfo} ServerInfo */
+/** @typedef {import("/lib/bus.js").ServerTable} ServerTable */
 
 const NAME = "root";
 
-const CRACKERS: [string, (ns: NS, h: string) => boolean, number][] = [
+/** @type {[string, (ns: NS, h: string) => boolean, number][]} */
+const CRACKERS = [
   ["BruteSSH.exe", (ns, h) => ns.brutessh(h), 500e3],
   ["FTPCrack.exe", (ns, h) => ns.ftpcrack(h), 1.5e6],
   ["relaySMTP.exe", (ns, h) => ns.relaysmtp(h), 5e6],
@@ -21,7 +26,8 @@ const CRACKERS: [string, (ns: NS, h: string) => boolean, number][] = [
 ];
 
 /** Servers whose backdoor gets you a faction invite (or wins the BitNode). */
-const BACKDOOR_TARGETS: Record<string, string> = {
+/** @type {Record<string, string>} */
+const BACKDOOR_TARGETS = {
   CSEC: "CyberSec",
   "avmnite-02h": "NiteSec",
   "I.I.I.I": "The Black Hand",
@@ -30,7 +36,8 @@ const BACKDOOR_TARGETS: Record<string, string> = {
   w0r1d_d43m0n: "destroys the BitNode",
 };
 
-export async function main(ns: NS): Promise<void> {
+/** @param {NS} ns */
+export async function main(ns) {
   ns.disableLog("ALL");
   const cfg = getConfig(ns);
 
@@ -38,18 +45,20 @@ export async function main(ns: NS): Promise<void> {
   const level = ns.getHackingLevel();
 
   // Breadth-first scan, remembering the path to each host.
-  const paths = new Map<string, string[]>([["home", []]]);
+  /** @type {Map<string, string[]>} */
+  const paths = new Map([["home", []]]);
   const queue = ["home"];
   while (queue.length) {
-    const cur = queue.shift() as string;
+    const cur = /** @type {string} */ (queue.shift());
     for (const next of ns.scan(cur)) {
       if (paths.has(next)) continue;
-      paths.set(next, [...(paths.get(cur) as string[]), next]);
+      paths.set(next, [.../** @type {string[]} */ (paths.get(cur)), next]);
       queue.push(next);
     }
   }
 
-  const servers: ServerInfo[] = [];
+  /** @type {ServerInfo[]} */
+  const servers = [];
   let newlyRooted = 0;
   for (const [host, path] of paths) {
     const isOwned = host === "home" || host.startsWith(cfg.cloud.namePrefix) || host.startsWith("hacknet-");
@@ -73,12 +82,15 @@ export async function main(ns: NS): Promise<void> {
       contracts: ns.ls(host, ".cct"),
     });
   }
-  const table: ServerTable = { t: Date.now(), servers };
+  /** @type {ServerTable} */
+  const table = { t: Date.now(), servers };
   publish(ns, PORT.SERVERS, table);
 
   // Manual-step advice (until Singularity can do these for us).
-  const actions: ActionNeeded[] = [];
-  const facts = peekJson<Facts>(ns, PORT.FACTS);
+  /** @type {ActionNeeded[]} */
+  const actions = [];
+  /** @type {Facts | null} */
+  const facts = peekJson(ns, PORT.FACTS);
   const sing = facts ? hasSingularity(facts) : false;
   if (!sing) {
     const money = ns.getServerMoneyAvailable("home");

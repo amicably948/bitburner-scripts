@@ -1,5 +1,5 @@
 /**
- * Orchestrator. Run on home:  run start.ts
+ * Orchestrator. Run on home:  run start.js
  *
  * Every few seconds it:
  *   1. collects module status messages and shows any ACTION NEEDED items once;
@@ -7,40 +7,35 @@
  *   3. starts each enabled module whose requirements are met, on home or on any rooted server with
  *      room (copying the module and lib/ there first); stops modules you disable.
  *
- * Kept small (~4.5 GB) so it fits in an 8 GB home next to modules/root.ts. Options:
+ * Kept small (~4.5 GB) so it fits in an 8 GB home next to modules/root.js. Options:
  *   --once     do a single pass and exit
  *   --quiet    don't tprint status changes
  */
-import type { NS } from "@ns";
-import {
-  FILES,
-  PORT,
-  drainJson,
-  peekJson,
-  publish,
-  readJson,
-  writeJson,
-  type Facts,
-  type Plan,
-  type ResetFacts,
-  type ServerTable,
-  type StatusMsg,
-} from "/lib/bus.ts";
-import { CONFIG_FILE, DEFAULT_CONFIG, mergeConfig, type Config } from "/lib/config.ts";
-import { MODULES, type ModuleDef } from "/lib/registry.ts";
+import { FILES, PORT, drainJson, peekJson, publish, readJson, writeJson } from "/lib/bus.js";
+import { CONFIG_FILE, DEFAULT_CONFIG, mergeConfig } from "/lib/config.js";
+import { MODULES } from "/lib/registry.js";
+
+/** @typedef {import("/lib/bus.js").Facts} Facts */
+/** @typedef {import("/lib/bus.js").Plan} Plan */
+/** @typedef {import("/lib/bus.js").ResetFacts} ResetFacts */
+/** @typedef {import("/lib/bus.js").ServerTable} ServerTable */
+/** @typedef {import("/lib/bus.js").StatusMsg} StatusMsg */
+/** @typedef {import("/lib/registry.js").ModuleDef} ModuleDef */
+
+/**
+ * @typedef {object} RunRecord
+ * @property {number} pid
+ * @property {string} host
+ * @property {number} started
+ * @property {number} [stopAsked]
+ */
 
 const TICK_MS = 2_000;
 const STOP_GRACE_MS = 30_000;
 const PROGRAMS = ["BruteSSH.exe", "FTPCrack.exe", "relaySMTP.exe", "HTTPWorm.exe", "SQLInject.exe", "Formulas.exe"];
 
-interface RunRecord {
-  pid: number;
-  host: string;
-  started: number;
-  stopAsked?: number;
-}
-
-export async function main(ns: NS): Promise<void> {
+/** @param {NS} ns */
+export async function main(ns) {
   const flags = ns.flags([
     ["once", false],
     ["quiet", false],
@@ -49,31 +44,36 @@ export async function main(ns: NS): Promise<void> {
 
   // Restore shared state lost on reload / aug install.
   if (!peekJson(ns, PORT.SERVERS)) {
-    const saved = readJson<ServerTable>(ns, FILES.servers);
+    const saved = readJson(ns, FILES.servers);
     if (saved) publish(ns, PORT.SERVERS, saved);
   }
   const reset = await probeReset(ns);
-  const running: Record<string, RunRecord> = readJson(ns, FILES.running) ?? {};
-  const lastStart: Record<string, number> = {};
+  /** @type {Record<string, RunRecord>} */
+  const running = readJson(ns, FILES.running) ?? {};
+  /** @type {Record<string, number>} */
+  const lastStart = {};
   let lastServersT = 0;
-  const status: Record<string, StatusMsg> = readJson(ns, FILES.status) ?? {};
-  const shown = new Set<string>(readJson<string[]>(ns, FILES.shownActions) ?? []);
+  /** @type {Record<string, StatusMsg>} */
+  const status = readJson(ns, FILES.status) ?? {};
+  /** @type {Set<string>} */
+  const shown = new Set(readJson(ns, FILES.shownActions) ?? []);
   const libFiles = ns
     .read(FILES.manifest)
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l.startsWith("lib/") && l.endsWith(".ts"))
+    .filter((l) => l.startsWith("lib/") && l.endsWith(".js"))
     .map((l) => "/" + l);
-  const plan: Plan = { t: Date.now(), reserved: {}, stop: [], moneyReserve: 0 };
+  /** @type {Plan} */
+  const plan = { t: Date.now(), reserved: {}, stop: [], moneyReserve: 0 };
 
-  if (!flags.quiet) ns.tprint(`Orchestrator started in BitNode ${reset.bitnode}. SFs: ${fmtSf(reset.sf)}. Run 'run status.ts' for details.`);
+  if (!flags.quiet) ns.tprint(`Orchestrator started in BitNode ${reset.bitnode}. SFs: ${fmtSf(reset.sf)}. Run 'run status.js' for details.`);
 
   while (true) {
-    const cfg = mergeConfig(DEFAULT_CONFIG, readJson(ns, CONFIG_FILE) ?? {}) as Config;
+    const cfg = mergeConfig(DEFAULT_CONFIG, readJson(ns, CONFIG_FILE) ?? {});
     publish(ns, PORT.CONFIG, cfg);
 
     // 1. Status messages.
-    for (const m of drainJson<StatusMsg>(ns, PORT.STATUS)) {
+    for (const m of /** @type {StatusMsg[]} */ (drainJson(ns, PORT.STATUS))) {
       const prev = status[m.name];
       status[m.name] = m;
       if (!flags.quiet && (!prev || prev.state !== m.state || (m.state !== "running" && prev.msg !== m.msg))) {
@@ -88,7 +88,8 @@ export async function main(ns: NS): Promise<void> {
     }
 
     // 2. Facts.
-    const facts: Facts = {
+    /** @type {Facts} */
+    const facts = {
       t: Date.now(),
       bitnode: reset.bitnode,
       sf: reset.sf,
@@ -99,7 +100,8 @@ export async function main(ns: NS): Promise<void> {
       sinceAugReset: Date.now() - reset.lastAugReset,
     };
     publish(ns, PORT.FACTS, facts);
-    const servers = peekJson<ServerTable>(ns, PORT.SERVERS);
+    /** @type {ServerTable | null} */
+    const servers = peekJson(ns, PORT.SERVERS);
     if (servers && servers.t !== lastServersT) {
       writeJson(ns, FILES.servers, servers); // persist across reloads
       lastServersT = servers.t;
@@ -129,7 +131,7 @@ export async function main(ns: NS): Promise<void> {
       }
       const ram = ns.getScriptRam(m.script, "home");
       if (ram === 0) {
-        setStatus(status, m.name, "error", `${m.script} missing or failed to compile; run git-pull.ts`);
+        setStatus(status, m.name, "error", `${m.script} missing or failed to compile; run git-pull.js`);
         continue;
       }
       const host = pickHost(ns, ram, m.homeOnly ? ["home"] : candidateHosts(servers));
@@ -165,25 +167,33 @@ export async function main(ns: NS): Promise<void> {
   }
 }
 
-function stopModule(ns: NS, m: ModuleDef, rec: RunRecord, plan: Plan): void {
+/** @param {NS} ns @param {ModuleDef} m @param {RunRecord} rec @param {Plan} plan */
+function stopModule(ns, m, rec, plan) {
   if (!plan.stop.includes(m.name)) plan.stop.push(m.name);
   rec.stopAsked ??= Date.now();
   if (Date.now() - rec.stopAsked > STOP_GRACE_MS) ns.kill(m.script, rec.host, "--managed");
 }
 
-function setStatus(status: Record<string, StatusMsg>, name: string, state: StatusMsg["state"], msg: string): void {
+/** @param {Record<string, StatusMsg>} status @param {string} name @param {StatusMsg["state"]} state @param {string} msg */
+function setStatus(status, name, state, msg) {
   status[name] = { name, state, msg, t: Date.now() };
 }
 
-function candidateHosts(servers: ServerTable | null): string[] {
+/** @param {ServerTable | null} servers @returns {string[]} */
+function candidateHosts(servers) {
   const hosts = ["home"];
   for (const s of servers?.servers ?? []) if (s.root && s.maxRam > 0 && s.host !== "home") hosts.push(s.host);
   return hosts;
 }
 
-/** Home first if it fits, otherwise the rooted host with the most free RAM that fits. */
-function pickHost(ns: NS, ram: number, hosts: string[]): string | null {
-  let best: string | null = null;
+/**
+ * Home first if it fits, otherwise the rooted host with the most free RAM that fits.
+ * @param {NS} ns @param {number} ram @param {string[]} hosts
+ * @returns {string | null}
+ */
+function pickHost(ns, ram, hosts) {
+  /** @type {string | null} */
+  let best = null;
   let bestFree = -1;
   for (const h of hosts) {
     const free = ns.getServerMaxRam(h) - ns.getServerUsedRam(h);
@@ -197,17 +207,20 @@ function pickHost(ns: NS, ram: number, hosts: string[]): string | null {
   return best;
 }
 
-function biggestHost(ns: NS, hosts: string[]): string {
+/** @param {NS} ns @param {string[]} hosts */
+function biggestHost(ns, hosts) {
   return hosts.reduce((a, b) => (ns.getServerMaxRam(b) > ns.getServerMaxRam(a) ? b : a), "home");
 }
 
-async function probeReset(ns: NS): Promise<ResetFacts> {
-  const pid = ns.exec("/tasks/probe.ts", "home", { threads: 1, temporary: true });
+/** @param {NS} ns @returns {Promise<ResetFacts>} */
+async function probeReset(ns) {
+  const pid = ns.exec("/tasks/probe.js", "home", { threads: 1, temporary: true });
   if (pid !== 0) while (ns.isRunning(pid)) await ns.sleep(50);
-  return readJson<ResetFacts>(ns, FILES.reset) ?? { bitnode: 1, sf: {}, lastAugReset: Date.now(), lastNodeReset: Date.now() };
+  return readJson(ns, FILES.reset) ?? { bitnode: 1, sf: {}, lastAugReset: Date.now(), lastNodeReset: Date.now() };
 }
 
-function fmtSf(sf: Record<number, number>): string {
+/** @param {Record<number, number>} sf */
+function fmtSf(sf) {
   const parts = Object.entries(sf).map(([n, l]) => `${n}.${l}`);
   return parts.length ? parts.join(" ") : "none";
 }

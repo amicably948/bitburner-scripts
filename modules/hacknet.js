@@ -7,23 +7,18 @@
  * Hacknet *servers* (BN9 / SF9) produce hashes instead; they are not handled yet (see TODO.md).
  *
  * Every hacknet function costs 0.5 GB in v3, so this script is ≈ 7.3 GB; runs on any host.
- * Requirements: none. Standalone: `run modules/hacknet.ts`.
+ * Requirements: none. Standalone: `run modules/hacknet.js`.
  */
-import type { NS } from "@ns";
-import { report, spendable } from "/lib/bus.ts";
-import { getConfig } from "/lib/config.ts";
+import { report, spendable } from "/lib/bus.js";
+import { getConfig } from "/lib/config.js";
 
 const NAME = "hacknet";
 const MAX_BUYS_PER_PASS = 25;
 
-interface Option {
-  what: string;
-  cost: number;
-  gain: number;
-  buy: () => boolean;
-}
+/** @typedef {{ what: string; cost: number; gain: number; buy: () => boolean }} Option */
 
-export async function main(ns: NS): Promise<void> {
+/** @param {NS} ns */
+export async function main(ns) {
   ns.disableLog("ALL");
   const cfg = getConfig(ns).hacknet;
   const hn = ns.hacknet;
@@ -37,7 +32,8 @@ export async function main(ns: NS): Promise<void> {
 
   for (let i = 0; i < MAX_BUYS_PER_PASS; i++) {
     const budget = spendable(ns.getServerMoneyAvailable("home"), cfg.spendFraction, ns);
-    const opts: Option[] = [];
+    /** @type {Option[]} */
+    const opts = [];
     const n = hn.numNodes();
     let unit = 1.5 * ns.getHacknetMultipliers().production; // $/s of a fresh node (best guess before owning one)
     for (let j = 0; j < n; j++) {

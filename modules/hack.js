@@ -7,28 +7,32 @@
  *  - otherwise               -> hack + grow + weaken wave (landing in that order)
  *
  * This is the simple loop for the first milestone; a proper HWGW batcher (with Formulas) comes later.
- * Requirements: modules/root.ts has published the server table. RAM ≈ 5.4 GB; runs on any host.
- * Standalone: `run modules/hack.ts [--target host]`.
+ * Requirements: modules/root.js has published the server table. RAM ≈ 5.4 GB; runs on any host.
+ * Standalone: `run modules/hack.js [--target host]`.
  */
-import type { NS } from "@ns";
-import { PORT, peekJson, report, stopRequested, type Plan, type ServerInfo, type ServerTable } from "/lib/bus.ts";
-import { getConfig } from "/lib/config.ts";
+import { PORT, peekJson, report, stopRequested } from "/lib/bus.js";
+import { getConfig } from "/lib/config.js";
+
+/** @typedef {import("/lib/bus.js").Plan} Plan */
+/** @typedef {import("/lib/bus.js").ServerInfo} ServerInfo */
+/** @typedef {import("/lib/bus.js").ServerTable} ServerTable */
+/** @typedef {{ host: string; free: number }[]} Pool */
 
 const NAME = "hack";
-const W = { hack: "/workers/hack.ts", grow: "/workers/grow.ts", weaken: "/workers/weaken.ts" };
+const W = { hack: "/workers/hack.js", grow: "/workers/grow.js", weaken: "/workers/weaken.js" };
 const SEC_HACK = 0.002;
 const SEC_GROW = 0.004;
 const SEC_WEAKEN = 0.05;
 
-type Pool = { host: string; free: number }[];
-
-export async function main(ns: NS): Promise<void> {
+/** @param {NS} ns */
+export async function main(ns) {
   const flags = ns.flags([
     ["managed", false],
     ["target", ""],
   ]);
   ns.disableLog("ALL");
-  const copied = new Set<string>();
+  /** @type {Set<string>} */
+  const copied = new Set();
   let target = "";
   let targetPicked = 0;
   let tag = 0;
@@ -39,10 +43,11 @@ export async function main(ns: NS): Promise<void> {
       return;
     }
     const cfg = getConfig(ns);
-    const table = peekJson<ServerTable>(ns, PORT.SERVERS);
+    /** @type {ServerTable | null} */
+    const table = peekJson(ns, PORT.SERVERS);
     if (!table) {
-      report(ns, NAME, "blocked", "no server table: run modules/root.ts (or start.ts) first");
-      if (!flags.managed) ns.tprint("hack: no server table yet. Run modules/root.ts first.");
+      report(ns, NAME, "blocked", "no server table: run modules/root.js (or start.js) first");
+      if (!flags.managed) ns.tprint("hack: no server table yet. Run modules/root.js first.");
       return;
     }
     const level = ns.getHackingLevel();
@@ -81,7 +86,7 @@ export async function main(ns: NS): Promise<void> {
     const money = ns.getServerMoneyAvailable(target);
     const maxMoney = ns.getServerMaxMoney(target);
     const excessW = Math.ceil((sec - minSec) / SEC_WEAKEN);
-    let phase: string;
+    let phase;
     let launched = 0;
 
     if (sec > minSec + 1) {
@@ -122,21 +127,27 @@ export async function main(ns: NS): Promise<void> {
   }
 }
 
-/** Highest maxMoney/minSec among servers we can hack; prefer ones needing ≤ half our level. */
-export function pickTarget(servers: ServerInfo[], level: number, current: string): string | null {
+/**
+ * Highest maxMoney/minSec among servers we can hack; prefer ones needing ≤ half our level.
+ * @param {ServerInfo[]} servers @param {number} level @param {string} current
+ * @returns {string | null}
+ */
+export function pickTarget(servers, level, current) {
   const ok = servers.filter((s) => s.root && !s.owned && s.maxMoney > 0 && s.reqHack <= level);
   if (!ok.length) return null;
   const easy = ok.filter((s) => s.reqHack <= level / 2);
   const pool = easy.length ? easy : ok;
-  const score = (s: ServerInfo) => s.maxMoney / Math.max(1, s.minSec);
+  const score = (/** @type {ServerInfo} */ s) => s.maxMoney / Math.max(1, s.minSec);
   const best = pool.reduce((a, b) => (score(b) > score(a) ? b : a));
   const cur = pool.find((s) => s.host === current);
   // Stick with the current target unless the new one is clearly better (prep is expensive).
   return cur && score(best) < score(cur) * 1.25 ? cur.host : best.host;
 }
 
-function makePool(ns: NS, hosts: string[], homeReserve: number): Pool {
-  const plan = peekJson<Plan>(ns, PORT.PLAN);
+/** @param {NS} ns @param {string[]} hosts @param {number} homeReserve @returns {Pool} */
+function makePool(ns, hosts, homeReserve) {
+  /** @type {Plan | null} */
+  const plan = peekJson(ns, PORT.PLAN);
   return hosts.map((host) => {
     let free = ns.getServerMaxRam(host) - ns.getServerUsedRam(host) - (plan?.reserved[host] ?? 0);
     if (host === "home") free -= homeReserve;
@@ -144,8 +155,11 @@ function makePool(ns: NS, hosts: string[], homeReserve: number): Pool {
   });
 }
 
-/** Start `threads` threads of `script`, split across hosts as needed. Returns threads started. */
-function launch(ns: NS, pool: Pool, script: string, threads: number, target: string, tag: number): number {
+/**
+ * Start `threads` threads of `script`, split across hosts as needed. Returns threads started.
+ * @param {NS} ns @param {Pool} pool @param {string} script @param {number} threads @param {string} target @param {number} tag
+ */
+function launch(ns, pool, script, threads, target, tag) {
   const ram = ns.getScriptRam(script, "home");
   let left = threads;
   for (const p of pool) {

@@ -1,4 +1,4 @@
-// Node module hook for sim.mjs: maps in-game absolute imports ("/lib/bus.ts") to files in this repo.
+// Node module hook for sim.mjs: maps in-game absolute imports ("/lib/bus.js") to files in this repo.
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 

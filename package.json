@@ -6,12 +6,12 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "manifest": "node tools/build-manifest.mjs",
-    "test": "node --experimental-strip-types --no-warnings tools/test/solvers.test.ts",
+    "test": "node tools/test/solvers.test.js",
     "check": "npm run typecheck && node tools/build-manifest.mjs --check && node tools/check-bootstrap.mjs && npm test",
     "offline:setup": "cd tools/offline && npm install && node build.mjs ${BITBURNER_SRC:-../../../bitburner-src}",
     "ram": "node tools/offline/ram.mjs --check",
-    "sim": "node --experimental-strip-types --no-warnings --import ./tools/offline/sim-register.mjs tools/offline/sim.mjs 3",
-    "contracts:full": "node --experimental-strip-types --no-warnings tools/offline/contracts.mjs \"$PWD/lib/contracts/solvers.ts\" 500",
+    "sim": "node --import ./tools/offline/sim-register.mjs tools/offline/sim.mjs 3",
+    "contracts:full": "node tools/offline/contracts.mjs \"$PWD/lib/contracts/solvers.js\" 500",
     "remote": "node tools/remote.mjs"
   },
   "devDependencies": {

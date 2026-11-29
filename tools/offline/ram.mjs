@@ -28,9 +28,9 @@ for (const f of files) {
 if (process.argv.includes("--check")) {
   // On a fresh save home has 8 GB and nothing else is rooted: these must fit together.
   const budgets = [
-    ["orchestrator + probe", ["start.ts", "tasks/probe.ts"]],
-    ["orchestrator + root", ["start.ts", "modules/root.ts"]],
-    ["orchestrator + git-pull", ["start.ts", "git-pull.ts"]],
+    ["orchestrator + probe", ["start.js", "tasks/probe.js"]],
+    ["orchestrator + root", ["start.js", "modules/root.js"]],
+    ["orchestrator + git-pull", ["start.js", "git-pull.js"]],
   ];
   for (const [label, parts] of budgets) {
     const total = parts.reduce((n, f) => n + (cost[f] ?? Infinity), 0);

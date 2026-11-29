@@ -1,14 +1,17 @@
 /**
- * Shows what each module is doing and any ACTION NEEDED items.   run status.ts
+ * Shows what each module is doing and any ACTION NEEDED items.   run status.js
  * RAM: 1.6 GB. Reads /data/status.json, which the orchestrator writes.
  */
-import type { NS } from "@ns";
-import { FILES, readJson, type StatusMsg } from "/lib/bus.ts";
+import { FILES, readJson } from "/lib/bus.js";
 
-export async function main(ns: NS): Promise<void> {
-  const status = readJson<Record<string, StatusMsg>>(ns, FILES.status);
+/** @typedef {import("/lib/bus.js").StatusMsg} StatusMsg */
+
+/** @param {NS} ns */
+export async function main(ns) {
+  /** @type {Record<string, StatusMsg> | null} */
+  const status = readJson(ns, FILES.status);
   if (!status) {
-    ns.tprint("No status yet. Is the orchestrator running? (run start.ts)");
+    ns.tprint("No status yet. Is the orchestrator running? (run start.js)");
     return;
   }
   const rows = Object.values(status).sort((a, b) => a.name.localeCompare(b.name));

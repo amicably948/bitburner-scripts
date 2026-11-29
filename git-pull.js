@@ -1,17 +1,15 @@
-// @ts-nocheck -- Written in plain JavaScript on purpose, so it also works if saved as git-pull.js.
-// (tools/check-bootstrap.mjs fails the build if TypeScript-only syntax creeps in.)
 /**
  * Downloads (or updates) every script in this repo into your game. First install, one command:
- *   wget https://raw.githubusercontent.com/amicably948/bitburner-scripts/main/git-pull.ts git-pull.ts
- * or: nano git-pull.ts, paste this file, save. Then:  run git-pull.ts
- * After that, `run git-pull.ts` updates everything, including itself.
+ *   wget https://raw.githubusercontent.com/amicably948/bitburner-scripts/main/git-pull.js git-pull.js
+ * or: nano git-pull.js, paste this file, save. Then:  run git-pull.js
+ * After that, `run git-pull.js` updates everything, including itself.
  *
  * Options:
  *   --branch <name>   download from another branch (default main)
  *
  * RAM: 1.6 GB (wget is free), so it runs even next to the orchestrator on an 8 GB home.
  * Your /data/ folder (settings, state) is never touched. Running scripts keep their old code until
- * restarted: kill start.ts, then run start.ts.
+ * restarted: kill start.js, then run start.js.
  */
 
 const REPO = "amicably948/bitburner-scripts";
@@ -33,11 +31,12 @@ export async function main(ns) {
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("#"));
 
+  /** @type {string[]} */
   const failed = [];
   for (const file of files) {
     if (!(await ns.wget(base + file + bust, file))) failed.push(file);
   }
   ns.tprint(`git-pull: ${files.length - failed.length}/${files.length} files updated from ${REPO}@${flags.branch}.`);
   if (failed.length) ns.tprint(`ERROR: failed to download: ${failed.join(", ")}`);
-  else ns.tprint("Next: run start.ts   (if it is already running: kill start.ts, then run start.ts)");
+  else ns.tprint("Next: run start.js   (if it is already running: kill start.js, then run start.js)");
 }

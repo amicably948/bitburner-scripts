@@ -1,19 +1,19 @@
 /**
  * Cloud servers (v3: ns.cloud.*). Each pass: buy the biggest server the budget allows until you have
  * the maximum number, then double the RAM of the smallest one whenever affordable.
- * New servers are picked up by modules/root.ts on its next pass and used for hack workers.
+ * New servers are picked up by modules/root.js on its next pass and used for hack workers.
  *
  * Budget: config.cloud.spendFraction of (cash - plan.moneyReserve).
- * Requirements: none (just money). RAM ≈ 5.8 GB; runs on any host. Standalone: `run modules/cloud.ts`.
+ * Requirements: none (just money). RAM ≈ 5.8 GB; runs on any host. Standalone: `run modules/cloud.js`.
  */
-import type { NS } from "@ns";
-import { report, spendable } from "/lib/bus.ts";
-import { getConfig } from "/lib/config.ts";
+import { report, spendable } from "/lib/bus.js";
+import { getConfig } from "/lib/config.js";
 
 const NAME = "cloud";
 const MAX_ACTIONS_PER_PASS = 10;
 
-export async function main(ns: NS): Promise<void> {
+/** @param {NS} ns */
+export async function main(ns) {
   ns.disableLog("ALL");
   const cfg = getConfig(ns).cloud;
   const limit = ns.cloud.getServerLimit();
@@ -22,7 +22,8 @@ export async function main(ns: NS): Promise<void> {
     report(ns, NAME, "blocked", "cloud servers are disabled in this BitNode");
     return;
   }
-  const did: string[] = [];
+  /** @type {string[]} */
+  const did = [];
 
   for (let i = 0; i < MAX_ACTIONS_PER_PASS; i++) {
     const budget = spendable(ns.getServerMoneyAvailable("home"), cfg.spendFraction, ns);
@@ -54,8 +55,11 @@ export async function main(ns: NS): Promise<void> {
   if (!ns.args.includes("--managed")) ns.tprint(msg);
 }
 
-/** Largest power-of-two RAM in [min, max] whose cost fits the budget, or 0. */
-export function biggestAffordable(min: number, max: number, cost: (ram: number) => number, budget: number): number {
+/**
+ * Largest power-of-two RAM in [min, max] whose cost fits the budget, or 0.
+ * @param {number} min @param {number} max @param {(ram: number) => number} cost @param {number} budget
+ */
+export function biggestAffordable(min, max, cost, budget) {
   let best = 0;
   for (let r = min; r <= max; r *= 2) {
     if (cost(r) <= budget) best = r;
@@ -64,6 +68,7 @@ export function biggestAffordable(min: number, max: number, cost: (ram: number) 
   return best;
 }
 
-function freeName(existing: string[], prefix: string): string {
+/** @param {string[]} existing @param {string} prefix @returns {string} */
+function freeName(existing, prefix) {
   for (let i = 0; ; i++) if (!existing.includes(prefix + i)) return prefix + i;
 }

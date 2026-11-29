@@ -4,7 +4,7 @@
 // exec, and get through the early game without throwing.
 //
 // Usage (after build.mjs):
-//   node --experimental-strip-types --no-warnings --import ./tools/offline/sim-register.mjs tools/offline/sim.mjs [hours]
+//   node --import ./tools/offline/sim-register.mjs tools/offline/sim.mjs [hours]
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -384,7 +384,7 @@ async function runUntil(endAt) {
     next.resolve();
   }
 }
-startProc("start.ts", "home", 1, []);
+startProc("start.js", "home", 1, []);
 await runUntil(end);
 
 // Phase 2: simulate a game reload (scripts killed, ports wiped), then restart the orchestrator.
@@ -393,17 +393,17 @@ procs.clear();
 ports.clear();
 timers.length = 0;
 const reloadAt = now;
-startProc("start.ts", "home", 1, []);
+startProc("start.js", "home", 1, []);
 await runUntil(now + 10 * 60_000);
 const instances = (script) => [...procs.values()].filter((p) => p.script === script).length;
 const afterReload = JSON.parse(S.home.files.get("data/status.json") ?? "{}");
-const hackAfterReload = instances("modules/hack.ts");
-const startAfterReload = instances("start.ts");
+const hackAfterReload = instances("modules/hack.js");
+const startAfterReload = instances("start.js");
 
 // Phase 3: the player disables the hack module in /data/config.json; the orchestrator must stop it.
 S.home.files.set("data/config.json", JSON.stringify({ modules: { hack: false } }));
 await runUntil(now + 2 * 60_000);
-const hackAfterDisable = instances("modules/hack.ts");
+const hackAfterDisable = instances("modules/hack.js");
 Date.now = realNow;
 
 // ------------------------------------------------------------------ report
