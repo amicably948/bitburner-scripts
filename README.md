@@ -109,6 +109,18 @@ then killed after 30 s.
 Every module checks its own requirements and can be run by hand, e.g. `run modules/root.js` or
 `run modules/hack.js --target n00dles`. A module that can't run prints why and exits.
 
+### Stopping everything
+
+```
+run kill-all-scripts.js            kill every running script on every server
+run kill-all-scripts.js --dry-run  just list what would be killed
+```
+
+It scans outward from `home` (starter network, cloud servers, hacknet servers), stops the orchestrator
+first so it can't start anything again, and tells you what it killed. Your files and settings stay;
+`run start.js` starts everything again. It needs 2.5 GB: if an 8 GB home is too full for it, run
+`kill start.js` first.
+
 ## How it fits together
 
 - **`lib/` makes no ns calls.** The game charges RAM for every ns function a script references,

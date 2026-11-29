@@ -31,6 +31,7 @@ if (process.argv.includes("--check")) {
     ["orchestrator + probe", ["start.js", "tasks/probe.js"]],
     ["orchestrator + root", ["start.js", "modules/root.js"]],
     ["orchestrator + git-pull", ["start.js", "git-pull.js"]],
+    ["orchestrator + kill-all-scripts", ["start.js", "kill-all-scripts.js"]],
   ];
   for (const [label, parts] of budgets) {
     const total = parts.reduce((n, f) => n + (cost[f] ?? Infinity), 0);

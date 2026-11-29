@@ -221,6 +221,17 @@ function makeNs(proc) {
     fileExists: (f, h) => sv(h).files.has(norm(f)),
     getScriptRam: (f, h) => (sv(h).files.has(norm(f)) ? (scriptRam[norm(f)] ?? 0) : 0),
     scan: (h) => [...sv(h).links],
+    ps: (h) => [...procs.values()].filter((p) => p.host === (h ?? proc.host)).map((p) => ({ pid: p.pid, filename: p.script, threads: p.threads, args: p.args, temporary: true })),
+    killall: (h, safety = true) => {
+      let any = false;
+      for (const p of [...procs.values()]) {
+        if (p.host !== (h ?? proc.host) || (safety && p.pid === proc.pid)) continue;
+        p.killed = true;
+        procs.delete(p.pid);
+        any = true;
+      }
+      return any;
+    },
     hasRootAccess: (h) => sv(h).root,
     getServerNumPortsRequired: (h) => sv(h).ports,
     brutessh: crack("BruteSSH.exe"),
@@ -426,6 +437,22 @@ const startAfterReload = instances("start.js");
 S.home.files.set("data/config.json", JSON.stringify({ modules: { hack: false } }));
 await runUntil(now + 2 * 60_000);
 const hackAfterDisable = instances("modules/hack.js");
+
+// Phase 4: kill-all-scripts.js. A dry run must not kill anything; the real run must stop every script on
+// every server (including the orchestrator, which would otherwise restart things) and leave nothing.
+S.home.files.set("data/config.json", "{}"); // hack back on, so workers are spread over many servers
+await runUntil(now + 5 * 60_000);
+const hostsWithScripts = new Set([...procs.values()].map((p) => p.host));
+const tprintsBefore = tprints.length;
+startProc("kill-all-scripts.js", "home", 1, ["--dry-run"]);
+await runUntil(now + 5_000);
+const survivedDryRun = instances("start.js") === 1 && instances("modules/hack.js") === 1; // worker counts churn, so check the long-lived ones
+const dryRunText = tprints.slice(tprintsBefore).join("\n");
+const tprintsMid = tprints.length;
+startProc("kill-all-scripts.js", "home", 1, []);
+await runUntil(now + 60_000);
+const runningAfterKill = procs.size;
+const killText = tprints.slice(tprintsMid).join("\n");
 Date.now = realNow;
 
 // ------------------------------------------------------------------ report
@@ -469,6 +496,10 @@ const checks = [
   ["after reload: hack daemon restarted exactly once", hackAfterReload === 1],
   ["after reload: orchestrator running once", startAfterReload === 1],
   ["disabling a module in config stops it", hackAfterDisable === 0],
+  ["kill-all: a dry run lists scripts and leaves the orchestrator and hack running", survivedDryRun && /Dry run: would kill \d+ scripts? on \d+ servers?/.test(dryRunText) && dryRunText.includes("start.js")],
+  ["kill-all: ran with scripts on several servers", hostsWithScripts.size >= 3],
+  ["kill-all: nothing is left running anywhere afterwards", runningAfterKill === 0],
+  ["kill-all: says what it killed and that nothing is left", /Killed \d+ scripts? on \d+ servers?/.test(killText) && /Nothing is running now/.test(killText) && !/WARNING/.test(killText)],
   ["after reload: modules reported fresh status", Object.values(afterReload).filter((x) => x.t > reloadAt).length >= 3],
 ];
 let failed = 0;
