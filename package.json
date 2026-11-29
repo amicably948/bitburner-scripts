@@ -7,7 +7,7 @@
     "typecheck": "tsc --noEmit",
     "manifest": "node tools/build-manifest.mjs",
     "test": "node --experimental-strip-types --no-warnings tools/test/solvers.test.ts",
-    "check": "npm run typecheck && node tools/build-manifest.mjs --check && npm test",
+    "check": "npm run typecheck && node tools/build-manifest.mjs --check && node tools/check-bootstrap.mjs && npm test",
     "offline:setup": "cd tools/offline && npm install && node build.mjs ${BITBURNER_SRC:-../../../bitburner-src}",
     "ram": "node tools/offline/ram.mjs --check",
     "sim": "node --experimental-strip-types --no-warnings --import ./tools/offline/sim-register.mjs tools/offline/sim.mjs 3",
@@ -15,6 +15,7 @@
     "remote": "node tools/remote.mjs"
   },
   "devDependencies": {
+    "acorn": "^8.14.0",
     "typescript": "5.6.3",
     "ws": "8.18.0"
   }

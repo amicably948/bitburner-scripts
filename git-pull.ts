@@ -1,6 +1,9 @@
+// @ts-nocheck -- Written in plain JavaScript on purpose, so it also works if saved as git-pull.js.
+// (tools/check-bootstrap.mjs fails the build if TypeScript-only syntax creeps in.)
 /**
- * Downloads (or updates) every script in this repo into your game. Paste this one file in once:
- *   nano git-pull.ts   (paste, save)   then   run git-pull.ts
+ * Downloads (or updates) every script in this repo into your game. First install, one command:
+ *   wget https://raw.githubusercontent.com/amicably948/bitburner-scripts/main/git-pull.ts git-pull.ts
+ * or: nano git-pull.ts, paste this file, save. Then:  run git-pull.ts
  * After that, `run git-pull.ts` updates everything, including itself.
  *
  * Options:
@@ -10,14 +13,12 @@
  * Your /data/ folder (settings, state) is never touched. Running scripts keep their old code until
  * restarted: kill start.ts, then run start.ts.
  */
-import type { NS } from "@ns";
 
 const REPO = "amicably948/bitburner-scripts";
 
-export async function main(ns: NS): Promise<void> {
-  const flags = ns.flags([
-    ["branch", "main"],
-  ]);
+/** @param {NS} ns */
+export async function main(ns) {
+  const flags = ns.flags([["branch", "main"]]);
   const base = `https://raw.githubusercontent.com/${REPO}/${flags.branch}/`;
   // raw.githubusercontent.com caches files for a few minutes; a changing query string usually skips that.
   const bust = `?t=${Date.now()}`;
@@ -32,7 +33,7 @@ export async function main(ns: NS): Promise<void> {
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("#"));
 
-  const failed: string[] = [];
+  const failed = [];
   for (const file of files) {
     if (!(await ns.wget(base + file + bust, file))) failed.push(file);
   }
