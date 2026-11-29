@@ -9,6 +9,9 @@ servers, hacknet nodes and coding contracts. Everything else is on the roadmap i
 
 ## Install (in the game)
 
+Enter these commands **one at a time**. Pasting several lines at once joins them into a single
+command, and `wget` then fails with "Incorrect usage".
+
 1. In the game's terminal, download the updater:
    ```
    wget https://raw.githubusercontent.com/amicably948/bitburner-scripts/main/git-pull.ts git-pull.ts
